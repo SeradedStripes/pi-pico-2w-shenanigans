@@ -26,9 +26,9 @@ if MP is None:
 env = dict(os.environ, MICROPYPATH=HERE + os.pathsep + PROJECT)
 
 L = lambda s: s.ljust(16)
-MENU_TOP = [L("MENU  W/S+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]
-MENU_MID = [L("MENU  W/S+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
-MENU_BOT = [L("MENU  W/S+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
+MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]
+MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
+MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
 
 expected = {
     "1": ["0123456789ABCDE ", " " * 16, " " * 16, " " * 16],
@@ -55,10 +55,10 @@ names = {
     "6": "type 40 chars, delete all",
     "7": "enter + backspaces over newline",
     "8": "startup opens menu",
-    "9": "s moves selection down",
+    "9": "Down arrow moves selection down",
     "10": "Enter opens Settings stub",
     "11": "Backspace from stub returns to menu",
-    "12": "w wraps selection to Tetris",
+    "12": "Up arrow wraps selection to Tetris",
     "13": "editor text preserved across Esc/menu/reopen",
     "14": "digit 3 opens Tetris stub, Backspace returns",
 }

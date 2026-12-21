@@ -16,6 +16,7 @@ except Exception:
 import machine
 
 BS, ENTER, ESC = 8, 13, 27
+KEY_UP, KEY_DOWN = 181, 182
 
 
 def typed(s):
@@ -35,10 +36,10 @@ SCENARIOS = {
     "7": [ENTER] + typed("0123456789ABCDEF") + [ENTER] + typed("xyz") + [BS] * 4,
     # Menu scenarios
     "8": [],
-    "9": typed("s"),
-    "10": typed("s") + [ENTER],
-    "11": typed("s") + [ENTER, BS],
-    "12": typed("w"),
+    "9": [KEY_DOWN],
+    "10": [KEY_DOWN, ENTER],
+    "11": [KEY_DOWN, ENTER, BS],
+    "12": [KEY_UP],
     "13": [ENTER] + typed("HELLO") + [ESC, ENTER],
     "14": typed("3") + [BS],
 }

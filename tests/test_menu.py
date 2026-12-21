@@ -82,27 +82,28 @@ def run(keys):
     return ["".join(r) for r in screen]
 
 L = lambda s: s.ljust(16)
-BS, ENTER, ESC, TAB = 8, 13, 27, 9
+BS, ENTER, ESC = 8, 13, 27
+KEY_LEFT, KEY_UP, KEY_DOWN, KEY_RIGHT = 180, 181, 182, 183
 def typed(s): return [ord(c) for c in s]
 
-MENU_TOP = [L("MENU  W/S+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]
-MENU_MID = [L("MENU  W/S+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
-MENU_BOT = [L("MENU  W/S+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
+MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]
+MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
+MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
 SETTINGS = [L("SETTINGS"), L("Not implemented"), L(""), L("Backspace: back")]
 TETRIS = [L("TETRIS"), L("Coming soon"), L(""), L("Backspace: back")]
 BLANK = [L("")] * 4
 
 cases = [
     ("startup opens menu, Text Editor selected", [], MENU_TOP),
-    ("s moves down to Settings", typed("s"), MENU_MID),
-    ("w wraps from top to Tetris", typed("w"), MENU_BOT),
-    ("s x3 wraps back to Text Editor", typed("sss"), MENU_TOP),
-    ("Tab moves down", [TAB], MENU_MID),
-    ("Enter opens Settings stub", typed("s") + [ENTER], SETTINGS),
+    ("Down arrow moves down to Settings", [KEY_DOWN], MENU_MID),
+    ("Up arrow wraps from top to Tetris", [KEY_UP], MENU_BOT),
+    ("Down x3 wraps back to Text Editor", [KEY_DOWN] * 3, MENU_TOP),
+    ("Left/Right arrows do nothing in menu", [KEY_LEFT, KEY_RIGHT], MENU_TOP),
+    ("Enter opens Settings stub", [KEY_DOWN, ENTER], SETTINGS),
     ("Backspace from Settings stub returns to menu (selection kept)",
-     typed("s") + [ENTER, BS], MENU_MID),
-    ("Enter opens Tetris stub", typed("ss") + [ENTER], TETRIS),
-    ("Esc from Tetris stub returns to menu", typed("ss") + [ENTER, ESC], MENU_BOT),
+     [KEY_DOWN, ENTER, BS], MENU_MID),
+    ("Enter opens Tetris stub", [KEY_DOWN, KEY_DOWN, ENTER], TETRIS),
+    ("Esc from Tetris stub returns to menu", [KEY_DOWN, KEY_DOWN, ENTER, ESC], MENU_BOT),
     ("digit 3 opens Tetris directly", typed("3"), TETRIS),
     ("digit 1 opens editor (blank)", typed("1"), BLANK),
     ("editor: type, Esc to menu, reopen - text preserved, no menu remnants",

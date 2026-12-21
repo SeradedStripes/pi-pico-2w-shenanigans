@@ -34,6 +34,12 @@ i2c = I2C(
 
 KEYBOARD_ADDRESS = 0x5F
 
+# CardKB arrow key codes (from the CardKB key map)
+KEY_LEFT = 180
+KEY_UP = 181
+KEY_DOWN = 182
+KEY_RIGHT = 183
+
 
 # Check keyboard connection
 devices = i2c.scan()
@@ -208,7 +214,7 @@ def show_lines(lines):
 
 def render_menu():
 
-    lines = ["MENU  W/S+Enter"]
+    lines = ["MENU  ^v+Enter"]
 
     for index, item in enumerate(menu_items):
 
@@ -300,11 +306,11 @@ def handle_menu_key(key):
 
     global menu_index
 
-    # W/K or S/J (the CardKB has no arrow keys), Tab also moves down
-    if key in (ord("s"), ord("S"), ord("j"), ord("J"), 9):
+    # Up/Down arrows move the selection
+    if key == KEY_DOWN:
         menu_index = (menu_index + 1) % len(menu_items)
 
-    elif key in (ord("w"), ord("W"), ord("k"), ord("K")):
+    elif key == KEY_UP:
         menu_index = (menu_index - 1) % len(menu_items)
 
     elif key in (ord("1"), ord("2"), ord("3")):
