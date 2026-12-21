@@ -91,43 +91,45 @@ BS, ENTER, ESC = 8, 13, 27
 KEY_LEFT, KEY_UP, KEY_DOWN, KEY_RIGHT = 180, 181, 182, 183
 OPEN = [KEY_DOWN, KEY_DOWN, ENTER]  # menu -> Tetris
 
-START = [" ...**.....SCORE", " ....**....00000",
-         " ..........LINES", " ..........00000"]
-ROTATED = [" ....*.....SCORE", " ...**.....00000",
-           " ...*......LINES", " ..........00000"]
-LEFT_WALL = [" **........SCORE", " .**.......00000",
-             " ..........LINES", " ..........00000"]
-RIGHT_WALL = [" .......**.SCORE", " ........**00000",
-              " ..........LINES", " ..........00000"]
-SOFT3 = [" ..........SCORE", " ...**.....00003",
-         " ....**....LINES", " ..........00000"]
-AFTER_25 = [" ..........SCORE", " ...**.....00000",
-            " ....**....LINES", " ..........00000"]
-PAUSED = [L("PAUSED"), L(""), L("Enter: resume"), L("Esc: menu")]
+START = ["................", ".*..............",
+         "**..............", "*..............."]
+ROTATED = ["................", "................",
+           "**..............", ".**............."]
+LEFT_WALL = START
+RIGHT_WALL = [".*..............", "**..............",
+              "*...............", "................"]
+SOFT3 = ["................", "....*...........",
+         "...**...........", "...*............"]
+AFTER_25 = ["................", "..*.............",
+            ".**.............", ".*.............."]
+PAUSED = [L("PAUSED"), L("Score 00000"), L("Lines 00000"), L("Enter: resume")]
+PAUSED_SCORE3 = [L("PAUSED"), L("Score 00003"), L("Lines 00000"), L("Enter: resume")]
 MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
-AFTER_300 = [" ..........SCORE", " ....**....00000",
-             " ....**....LINES", " ..........00000"]
-GAME_OVER = [L("GAME OVER"), L("Score 00000"), L("Lines 00000"), L("Enter: retry")]
+AFTER_375 = ["................", "**.............#",
+             "**............##", "..............#."]
+GAME_OVER = [L("GAME OVER"), L("Score 00100"), L("Lines 00001"), L("Enter: retry")]
+RETRY = ["................", ".*..............",
+         "**..............", ".*.............."]
 
 cases = [
-    ("game starts: well + HUD, first piece (Z) spawned", OPEN, START),
+    ("game starts: vertical well, first piece (Z) spawned", OPEN, START),
     ("Up rotates piece", OPEN + [KEY_UP], ROTATED),
-    ("Left x10 stops at left wall", OPEN + [KEY_LEFT] * 10, LEFT_WALL),
+    ("Left at spawn stays at left wall", OPEN + [KEY_LEFT] * 10, LEFT_WALL),
     ("Right x10 stops at right wall", OPEN + [KEY_RIGHT] * 10, RIGHT_WALL),
-    ("Down soft-drops 3 rows, +1 pt each (camera follows)",
+    ("Down soft-drops 3 rows, +1 pt each",
      OPEN + [KEY_DOWN] * 3, SOFT3),
     ("gravity: no drop after 24 idle polls", OPEN + [0] * 24, START),
     ("gravity: drops 1 row on 25th idle poll", OPEN + [0] * 25, AFTER_25),
-    ("Enter pauses", OPEN + [ENTER], PAUSED),
+    ("Enter pauses, score shown", OPEN + [ENTER], PAUSED),
+    ("score shown on pause after soft drop",
+     OPEN + [KEY_DOWN] * 3 + [ENTER], PAUSED_SCORE3),
     ("Enter again resumes", OPEN + [ENTER, ENTER], START),
     ("Esc abandons to menu", OPEN + [ESC], MENU_BOT),
-    ("idle 300 polls: piece locks, next piece (O) falling",
-     OPEN + [0] * 300, AFTER_300),
+    ("idle 375 polls: piece locks, next piece (O) spawns",
+     OPEN + [0] * 375, AFTER_375),
     ("idle 9000 polls: stack reaches top, game over", OPEN + [0] * 9000, GAME_OVER),
-    ("Enter on game over retries (sequence continues, J spawns)",
-     OPEN + [0] * 9000 + [ENTER],
-     [" ....*.....SCORE", " ...***....00000",
-      " ..........LINES", " ..........00000"]),
+    ("Enter on game over retries (sequence continues, T spawns)",
+     OPEN + [0] * 9000 + [ENTER], RETRY),
 ]
 
 fails = 0
@@ -140,20 +142,21 @@ for name, keys, expected in cases:
         print(f"  expected: {expected}")
         print(f"  got:      {got}")
 
-# White-box line-clear case: set up a bottom row with only cols 8-9
-# empty, drop an O piece into the gap and lock it.
+# White-box line-clear case.
+# Set up the bottom row with only cols 2-3 empty.
+# Drop an O piece into the gap and lock it.
 run(OPEN)
-G["tetris_board"][11] = [1] * 8 + [0, 0]
+G["tetris_board"][15] = [1, 1, 0, 0]
 G["tetris_piece"] = [(0, 0), (1, 0), (0, 1), (1, 1)]
-G["tetris_piece_x"] = 8
-G["tetris_piece_y"] = 10
+G["tetris_piece_x"] = 2
+G["tetris_piece_y"] = 14
 G["tetris_lock_piece"]()
-G["render_tetris"]()
+G["handle_tetris_key"](13)
 rows = current_screen()
 ok = (G["tetris_lines"] == 1 and G["tetris_score"] == 100
-      and rows[1][11:] == "00100" and rows[3][11:] == "00001"
-      and G["tetris_board"][11] == [0] * 8 + [1, 1]
-      and G["tetris_board"][10] == [0] * 10)
+      and rows[1] == L("Score 00100") and rows[2] == L("Lines 00001")
+      and G["tetris_board"][15] == [0, 0, 1, 1]
+      and G["tetris_board"][14] == [0] * 4)
 fails += 0 if ok else 1
 print(f"{'PASS' if ok else 'FAIL'}: line clear scores 100, lines=1, row cleared")
 if not ok:

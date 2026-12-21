@@ -81,12 +81,14 @@ menu_index = 0
 # -----------------------------
 # TETRIS SETTINGS
 # -----------------------------
-# The well is 10 cells wide and 12 rows tall, but the LCD only shows
-# 4 rows, so the view scrolls to follow the falling piece. The right
-# hand columns (11-15) show the score and line count.
+# The well is 4 cells wide and 16 rows tall.
+# It is drawn rotated 90 degrees so the full well fits the 16x4 LCD.
+# Board x maps to screen rows in reverse.
+# Board y maps to screen columns.
+# Score and lines are only shown on the pause and game over screens.
 
-TETRIS_W = 10
-TETRIS_H = 12
+TETRIS_W = 4
+TETRIS_H = 16
 
 # Tetromino shapes as (x, y) cells, spawn orientation
 TETRIS_SHAPES = (
@@ -465,34 +467,6 @@ def tetris_lock_piece():
         tetris_over = True
 
 
-def tetris_window_start():
-
-    height = 0
-
-    if tetris_piece is not None:
-
-        for dx, dy in tetris_piece:
-            if dy + 1 > height:
-                height = dy + 1
-
-    # Show a row above the piece if it all still fits, otherwise
-    # scroll just enough to keep the whole piece on screen
-    start = tetris_piece_y - 1
-
-    if start + LCD_HEIGHT - 1 < tetris_piece_y + height - 1:
-        start = tetris_piece_y + height - LCD_HEIGHT
-
-    if start < 0:
-        start = 0
-
-    max_start = TETRIS_H - LCD_HEIGHT
-
-    if start > max_start:
-        start = max_start
-
-    return start
-
-
 def render_tetris_over():
 
     show_lines([
@@ -509,26 +483,19 @@ def render_tetris():
         render_tetris_over()
         return
 
-    hud = (
-        "SCORE",
-        pad_number(tetris_score, 5),
-        "LINES",
-        pad_number(tetris_lines, 5),
-    )
-
-    start = tetris_window_start()
-
     lines = []
 
+    # Screen rows are board columns in reverse.
+    # Screen columns are board rows.
     for row in range(LCD_HEIGHT):
 
-        board_row = start + row
+        x = TETRIS_W - 1 - row
 
         cells = []
 
-        for x in range(TETRIS_W):
+        for y in range(TETRIS_H):
 
-            if tetris_board[board_row][x]:
+            if tetris_board[y][x]:
                 cells.append("#")
             else:
                 cells.append(".")
@@ -537,10 +504,10 @@ def render_tetris():
 
             for dx, dy in tetris_piece:
 
-                if tetris_piece_y + dy == board_row:
-                    cells[tetris_piece_x + dx] = "*"
+                if tetris_piece_x + dx == x:
+                    cells[tetris_piece_y + dy] = "*"
 
-        lines.append(" " + "".join(cells) + hud[row])
+        lines.append("".join(cells))
 
     show_lines(lines)
 
@@ -711,9 +678,9 @@ def handle_tetris_key(key):
         if tetris_paused:
             show_lines([
                 "PAUSED",
-                "",
+                "Score " + pad_number(tetris_score, 5),
+                "Lines " + pad_number(tetris_lines, 5),
                 "Enter: resume",
-                "Esc: menu",
             ])
         else:
             render_tetris()

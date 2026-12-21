@@ -90,8 +90,8 @@ MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetri
 MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
 MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
 SETTINGS = [L("SETTINGS"), L("Not implemented"), L(""), L("Backspace: back")]
-TETRIS_START = [L(" ...**.....SCORE"), L(" ....**....00000"),
-                L(" ..........LINES"), L(" ..........00000")]
+TETRIS_START = [L("................"), L(".*.............."),
+                L("**.............."), L("*...............")]
 BLANK = [L("")] * 4
 
 cases = [

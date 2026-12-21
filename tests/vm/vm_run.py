@@ -57,7 +57,7 @@ SCENARIOS = {
     "17": [KEY_DOWN, KEY_DOWN, ENTER] + [KEY_DOWN] * 3,
     "18": [KEY_DOWN, KEY_DOWN, ENTER, ENTER],
     "19": [KEY_DOWN, KEY_DOWN, ENTER, ESC],
-    "20": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 300,
+    "20": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 375,
     "21": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 9000 + [ENTER],
 }
 
