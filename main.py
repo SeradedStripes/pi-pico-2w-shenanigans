@@ -54,6 +54,25 @@ previous_screen = [" " * LCD_WIDTH for _ in range(LCD_HEIGHT)]
 
 
 # -----------------------------
+# MENU / APP STATE
+# -----------------------------
+
+APP_MENU = "menu"
+APP_EDITOR = "editor"
+APP_SETTINGS = "settings"
+APP_TETRIS = "tetris"
+
+app_state = APP_MENU
+
+menu_items = ("Text Editor", "Settings", "Tetris")
+
+# App opened by each menu item, in the same order
+MENU_APPS = (APP_EDITOR, APP_SETTINGS, APP_TETRIS)
+
+menu_index = 0
+
+
+# -----------------------------
 # DISPLAY TEXT
 # -----------------------------
 
@@ -153,23 +172,110 @@ def render_editor():
 
 
 # -----------------------------
+# MENU AND STUB SCREENS
+# -----------------------------
+
+
+def show_lines(lines):
+
+    global previous_screen
+
+    display.clear()
+
+    screen = []
+
+    for row in range(LCD_HEIGHT):
+
+        if row < len(lines):
+            line = lines[row][:LCD_WIDTH]
+        else:
+            line = ""
+
+        while len(line) < LCD_WIDTH:
+            line += " "
+
+        screen.append(line)
+
+        display.move_to(row, 0)
+
+        for char in line:
+            display.write_char(char)
+
+    # Keep the LCD cache in sync with what is now on screen, so the
+    # editor's diff rendering stays correct when returning to it.
+    previous_screen = screen
+
+
+def render_menu():
+
+    lines = ["MENU  W/S+Enter"]
+
+    for index, item in enumerate(menu_items):
+
+        if index == menu_index:
+            prefix = "> "
+        else:
+            prefix = "  "
+
+        lines.append(prefix + item)
+
+    show_lines(lines)
+
+
+def render_stub(title, message):
+
+    show_lines([
+        title,
+        message,
+        "",
+        "Backspace: back",
+    ])
+
+
+def enter_state(new_state):
+
+    global app_state
+
+    app_state = new_state
+
+    if new_state == APP_EDITOR:
+
+        # Display on, cursor on, blinking on
+        display.command(0x0F)
+        render_editor()
+
+    elif new_state == APP_SETTINGS:
+
+        # Display on, cursor off
+        display.command(0x0C)
+        render_stub("SETTINGS", "Not implemented")
+
+    elif new_state == APP_TETRIS:
+
+        # Display on, cursor off
+        display.command(0x0C)
+        render_stub("TETRIS", "Coming soon")
+
+    else:
+
+        # Display on, cursor off
+        display.command(0x0C)
+        render_menu()
+
+
+
+# -----------------------------
 # KEYBOARD INPUT
 # -----------------------------
 
 
-def read_keyboard():
+def handle_editor_key(key):
 
     global text_buffer
 
-    try:
-        data = i2c.readfrom(KEYBOARD_ADDRESS, 2)
-
-    except OSError:
-        return
-
-    key = data[0]
-
-    if key == 0:
+    # Esc returns to the menu; the text is kept for next time
+    if key == 27:
+        enter_state(APP_MENU)
         return
 
     if key == 13:
@@ -190,21 +296,72 @@ def read_keyboard():
     render_editor()
 
 
-# -----------------------------
-# START EDITOR
-# -----------------------------
+def handle_menu_key(key):
 
-display.clear()
+    global menu_index
 
-# Display on, cursor on, blinking on
-display.command(0x0F)
+    # W/K or S/J (the CardKB has no arrow keys), Tab also moves down
+    if key in (ord("s"), ord("S"), ord("j"), ord("J"), 9):
+        menu_index = (menu_index + 1) % len(menu_items)
+
+    elif key in (ord("w"), ord("W"), ord("k"), ord("K")):
+        menu_index = (menu_index - 1) % len(menu_items)
+
+    elif key in (ord("1"), ord("2"), ord("3")):
+        menu_index = key - ord("1")
+        enter_state(MENU_APPS[menu_index])
+        return
+
+    elif key == 13:
+        enter_state(MENU_APPS[menu_index])
+        return
+
+    else:
+        return
+
+    render_menu()
+
+
+def handle_stub_key(key):
+
+    # Placeholder screens: Backspace or Esc returns to the menu
+    if key in (8, 27):
+        enter_state(APP_MENU)
+
+
+def read_keyboard():
+
+    try:
+        data = i2c.readfrom(KEYBOARD_ADDRESS, 2)
+
+    except OSError:
+        return
+
+    key = data[0]
+
+    if key == 0:
+        return
+
+    if app_state == APP_MENU:
+        handle_menu_key(key)
+
+    elif app_state == APP_EDITOR:
+        handle_editor_key(key)
+
+    else:
+        handle_stub_key(key)
+
+
+# -----------------------------
+# STARTUP
+# -----------------------------
 
 text_buffer = ""
 
-# Reset display cache after startup message
 previous_screen = [" " * LCD_WIDTH for _ in range(LCD_HEIGHT)]
 
-render_editor()
+# Open on the menu
+enter_state(APP_MENU)
 
 
 # -----------------------------
