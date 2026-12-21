@@ -20,7 +20,8 @@ import time
 time.sleep_ms = lambda ms: None
 time.sleep_us = lambda us: None
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "code"))
 from lcd1604 import LCD1604
 
 lcd = LCD1604(rs=16, en=17, d4=18, d5=19, d6=20, d7=21)

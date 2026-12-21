@@ -1,7 +1,8 @@
 import os, sys, types, time
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, PROJECT)
+CODE_DIR = os.path.join(PROJECT, "code")
+sys.path.insert(0, CODE_DIR)
 
 ADDR2RC = {}
 for r, base in enumerate((0x00, 0x40, 0x10, 0x50)):
@@ -67,8 +68,11 @@ sys.modules["machine"] = machine
 time.sleep_ms = lambda ms: None
 time.sleep_us = lambda us: None
 
-MAIN_SRC = open(f"{PROJECT}/main.py").read()
-G = {}  # retained main.py globals, for the white-box line-clear case
+MAIN_SRC = open(os.path.join(CODE_DIR, "main.py")).read()
+G = {}
+
+# Fresh module imports give each run fresh hardware and state.
+APP_MODULES = ("hardware", "screen", "editor", "wifi", "tetris", "app", "lcd1604")
 
 def current_screen():
     return ["".join(r) for r in screen]
@@ -80,6 +84,8 @@ def run(keys):
     pins.clear()
     I2C.queue = list(keys)
     G.clear()
+    for name in APP_MODULES:
+        sys.modules.pop(name, None)
     try:
         exec(compile(MAIN_SRC, "main.py", "exec"), G)
     except KeyboardInterrupt:
@@ -146,45 +152,47 @@ for name, keys, expected in cases:
 # Set up the bottom row with only cols 2-3 empty.
 # Drop an O piece into the gap and lock it.
 run(OPEN)
-G["tetris_board"][15] = [1, 1, 0, 0]
-G["tetris_piece"] = [(0, 0), (1, 0), (0, 1), (1, 1)]
-G["tetris_piece_x"] = 2
-G["tetris_piece_y"] = 14
-G["tetris_lock_piece"]()
-G["handle_tetris_key"](13)
+import tetris as T
+T.tetris_board[15] = [1, 1, 0, 0]
+T.tetris_piece = [(0, 0), (1, 0), (0, 1), (1, 1)]
+T.tetris_piece_x = 2
+T.tetris_piece_y = 14
+T.tetris_lock_piece()
+T.handle_key(13, lambda: None)
 rows = current_screen()
-ok = (G["tetris_lines"] == 1 and G["tetris_score"] == 100
+ok = (T.tetris_lines == 1 and T.tetris_score == 100
       and rows[1] == L("Score 00100") and rows[2] == L("Lines 00001")
-      and G["tetris_board"][15] == [0, 0, 1, 1]
-      and G["tetris_board"][14] == [0] * 4)
+      and T.tetris_board[15] == [0, 0, 1, 1]
+      and T.tetris_board[14] == [0] * 4)
 fails += 0 if ok else 1
 print(f"{'PASS' if ok else 'FAIL'}: line clear scores 100, lines=1, row cleared")
 if not ok:
-    print(f"  lines={G['tetris_lines']} score={G['tetris_score']} rows={rows}")
+    print(f"  lines={T.tetris_lines} score={T.tetris_score} rows={rows}")
 
 # White-box rotation cases.
 # A T piece resting on the floor needs an upward kick to rotate.
 run(OPEN)
-G["tetris_board"] = [[0] * 4 for _ in range(16)]
-G["tetris_piece"] = [(1, 0), (0, 1), (1, 1), (2, 1)]
-G["tetris_piece_x"] = 0
-G["tetris_piece_y"] = 14
-ok = G["tetris_try_rotate"]() and G["tetris_piece_y"] == 13
+import tetris as T
+T.tetris_board = [[0] * 4 for _ in range(16)]
+T.tetris_piece = [(1, 0), (0, 1), (1, 1), (2, 1)]
+T.tetris_piece_x = 0
+T.tetris_piece_y = 14
+ok = T.tetris_try_rotate() and T.tetris_piece_y == 13
 fails += 0 if ok else 1
 print(f"{'PASS' if ok else 'FAIL'}: T rotates at the floor (upward kick)")
 if not ok:
-    print(f"  piece={G['tetris_piece']} y={G['tetris_piece_y']}")
+    print(f"  piece={T.tetris_piece} y={T.tetris_piece_y}")
 
 # A vertical I against the right wall needs a -3 kick to rotate.
-G["tetris_piece"] = [(0, 0), (0, 1), (0, 2), (0, 3)]
-G["tetris_piece_x"] = 3
-G["tetris_piece_y"] = 0
-ok = (G["tetris_try_rotate"]() and G["tetris_piece_x"] == 0
-      and G["tetris_piece"] == [(0, 0), (1, 0), (2, 0), (3, 0)])
+T.tetris_piece = [(0, 0), (0, 1), (0, 2), (0, 3)]
+T.tetris_piece_x = 3
+T.tetris_piece_y = 0
+ok = (T.tetris_try_rotate() and T.tetris_piece_x == 0
+      and T.tetris_piece == [(0, 0), (1, 0), (2, 0), (3, 0)])
 fails += 0 if ok else 1
 print(f"{'PASS' if ok else 'FAIL'}: vertical I rotates at the right wall")
 if not ok:
-    print(f"  piece={G['tetris_piece']} x={G['tetris_piece_x']}")
+    print(f"  piece={T.tetris_piece} x={T.tetris_piece_x}")
 
 print("\nALL PASS" if fails == 0 else f"\n{fails} FAILURE(S)")
 sys.exit(1 if fails else 0)

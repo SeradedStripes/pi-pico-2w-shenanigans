@@ -2,6 +2,7 @@ import os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(HERE))
+CODE_DIR = os.path.join(PROJECT, "code")
 
 
 def find_micropython():
@@ -22,8 +23,9 @@ if MP is None:
     print("or set MICROPYTHON_BIN to its path.")
     sys.exit(2)
 
-# tests/vm provides the machine shim; project root provides main.py/lcd1604.py
-env = dict(os.environ, MICROPYPATH=HERE + os.pathsep + PROJECT)
+# tests/vm provides the machine shim.
+# code/ provides main.py and the app modules.
+env = dict(os.environ, MICROPYPATH=HERE + os.pathsep + CODE_DIR)
 
 L = lambda s: s.ljust(16)
 MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]

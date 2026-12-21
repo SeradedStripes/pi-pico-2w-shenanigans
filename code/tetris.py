@@ -1,0 +1,399 @@
+
+import hardware
+import screen
+
+# -----------------------------
+# TETRIS SETTINGS
+# -----------------------------
+# The well is 4 cells wide and 16 rows tall.
+# It is drawn rotated 90 degrees so the full well fits the 16x4 LCD.
+# Board x maps to screen rows in reverse.
+# Board y maps to screen columns.
+# Score and lines are only shown on the pause and game over screens.
+
+TETRIS_W = 4
+TETRIS_H = 16
+
+# Tetromino shapes as (x, y) cells, spawn orientation
+TETRIS_SHAPES = (
+    ((0, 0), (1, 0), (2, 0), (3, 0)),  # I
+    ((0, 0), (1, 0), (0, 1), (1, 1)),  # O
+    ((1, 0), (0, 1), (1, 1), (2, 1)),  # T
+    ((1, 0), (2, 0), (0, 1), (1, 1)),  # S
+    ((0, 0), (1, 0), (1, 1), (2, 1)),  # Z
+    ((0, 0), (0, 1), (1, 1), (2, 1)),  # J
+    ((2, 0), (0, 1), (1, 1), (2, 1)),  # L
+)
+
+TETRIS_SCORES = (0, 100, 300, 500, 800)
+
+tetris_board = []
+tetris_piece = None
+tetris_piece_x = 0
+tetris_piece_y = 0
+tetris_current = 0
+tetris_next = 0
+tetris_bag = []
+tetris_score = 0
+tetris_lines = 0
+tetris_drop_counter = 0
+tetris_paused = False
+tetris_over = False
+
+# Small deterministic PRNG (16-bit LCG) for shuffling the piece bag.
+# A fixed seed keeps the piece sequence reproducible in tests.
+tetris_rng = 1
+
+
+def tetris_random(limit):
+
+    global tetris_rng
+
+    tetris_rng = (tetris_rng * 25173 + 13849) & 0xFFFF
+
+    return tetris_rng % limit
+
+
+def tetris_draw_piece():
+
+    global tetris_bag
+
+    # Draw from a shuffled bag of all 7 pieces, refilling when empty
+    if not tetris_bag:
+
+        tetris_bag = [0, 1, 2, 3, 4, 5, 6]
+
+        for i in range(6, 0, -1):
+            j = tetris_random(i + 1)
+            tetris_bag[i], tetris_bag[j] = tetris_bag[j], tetris_bag[i]
+
+    return tetris_bag.pop()
+
+
+def tetris_level():
+
+    return tetris_lines // 10 + 1
+
+
+def tetris_drop_interval():
+
+    # Gravity delay in main-loop polls (20ms each), faster per level
+    interval = 25 - (tetris_level() - 1) * 2
+
+    if interval < 3:
+        interval = 3
+
+    return interval
+
+
+def pad_number(value, width):
+
+    text = str(value)
+
+    while len(text) < width:
+        text = "0" + text
+
+    return text[-width:]
+
+
+def tetris_collides(cells, x, y):
+
+    for dx, dy in cells:
+
+        cx = x + dx
+        cy = y + dy
+
+        if cx < 0 or cx >= TETRIS_W or cy < 0 or cy >= TETRIS_H:
+            return True
+
+        if tetris_board[cy][cx]:
+            return True
+
+    return False
+
+
+def tetris_spawn_piece():
+
+    global tetris_piece, tetris_piece_x, tetris_piece_y
+    global tetris_current, tetris_next
+
+    cells = TETRIS_SHAPES[tetris_current]
+
+    width = 0
+
+    for dx, dy in cells:
+        if dx + 1 > width:
+            width = dx + 1
+
+    tetris_piece = list(cells)
+    tetris_piece_x = (TETRIS_W - width) // 2
+    tetris_piece_y = 0
+
+    tetris_current = tetris_next
+    tetris_next = tetris_draw_piece()
+
+    return not tetris_collides(
+        tetris_piece, tetris_piece_x, tetris_piece_y
+    )
+
+
+def tetris_rotated(cells):
+
+    rotated = []
+
+    for dx, dy in cells:
+        rotated.append((dy, -dx))
+
+    min_x = rotated[0][0]
+    min_y = rotated[0][1]
+
+    for px, py in rotated:
+        if px < min_x:
+            min_x = px
+        if py < min_y:
+            min_y = py
+
+    result = []
+
+    for px, py in rotated:
+        result.append((px - min_x, py - min_y))
+
+    return result
+
+
+def tetris_try_move(dx, dy):
+
+    global tetris_piece_x, tetris_piece_y
+
+    if tetris_piece is None:
+        return False
+
+    if tetris_collides(
+        tetris_piece, tetris_piece_x + dx, tetris_piece_y + dy
+    ):
+        return False
+
+    tetris_piece_x += dx
+    tetris_piece_y += dy
+
+    return True
+
+
+def tetris_try_rotate():
+
+    global tetris_piece, tetris_piece_x, tetris_piece_y
+
+    if tetris_piece is None:
+        return False
+
+    rotated = tetris_rotated(tetris_piece)
+
+    # Try the rotation at this position first.
+    # Then try nearby positions with sideways and upward kicks.
+    kicks = (
+        (0, 0),
+        (-1, 0),
+        (1, 0),
+        (0, -1),
+        (-1, -1),
+        (1, -1),
+        (-2, 0),
+        (2, 0),
+        (0, -2),
+        (-3, 0),
+        (3, 0),
+    )
+
+    for kick_x, kick_y in kicks:
+
+        if not tetris_collides(
+            rotated, tetris_piece_x + kick_x, tetris_piece_y + kick_y
+        ):
+            tetris_piece = rotated
+            tetris_piece_x += kick_x
+            tetris_piece_y += kick_y
+            return True
+
+    return False
+
+
+def tetris_lock_piece():
+
+    global tetris_piece, tetris_score, tetris_lines, tetris_over
+
+    for dx, dy in tetris_piece:
+        tetris_board[tetris_piece_y + dy][tetris_piece_x + dx] = 1
+
+    tetris_piece = None
+
+    full = 0
+
+    y = TETRIS_H - 1
+
+    while y >= 0:
+
+        if all(tetris_board[y]):
+            del tetris_board[y]
+            tetris_board.insert(0, [0] * TETRIS_W)
+            full += 1
+
+        else:
+            y -= 1
+
+    tetris_score += TETRIS_SCORES[full] * tetris_level()
+    tetris_lines += full
+
+    if not tetris_spawn_piece():
+        tetris_over = True
+
+
+def render_tetris_over():
+
+    screen.show_lines([
+        "GAME OVER",
+        "Score " + pad_number(tetris_score, 5),
+        "Lines " + pad_number(tetris_lines, 5),
+        "Enter: retry",
+    ])
+
+
+def render_tetris():
+
+    if tetris_over:
+        render_tetris_over()
+        return
+
+    lines = []
+
+    # Screen rows are board columns in reverse.
+    # Screen columns are board rows.
+    for row in range(hardware.LCD_HEIGHT):
+
+        x = TETRIS_W - 1 - row
+
+        cells = []
+
+        for y in range(TETRIS_H):
+
+            if tetris_board[y][x]:
+                cells.append("#")
+            else:
+                cells.append(".")
+
+        if tetris_piece is not None:
+
+            for dx, dy in tetris_piece:
+
+                if tetris_piece_x + dx == x:
+                    cells[tetris_piece_y + dy] = "*"
+
+        lines.append("".join(cells))
+
+    screen.show_lines(lines)
+
+
+def start_tetris():
+
+    global tetris_board, tetris_piece, tetris_bag
+    global tetris_current, tetris_next
+    global tetris_score, tetris_lines, tetris_drop_counter
+    global tetris_paused, tetris_over
+
+    tetris_board = [[0] * TETRIS_W for _ in range(TETRIS_H)]
+    tetris_bag = []
+    tetris_current = tetris_draw_piece()
+    tetris_next = tetris_draw_piece()
+    tetris_piece = None
+    tetris_score = 0
+    tetris_lines = 0
+    tetris_drop_counter = 0
+    tetris_paused = False
+    tetris_over = False
+
+    if not tetris_spawn_piece():
+        tetris_over = True
+
+    render_tetris()
+
+
+def tetris_tick():
+
+    global tetris_drop_counter
+
+    if tetris_paused or tetris_over or tetris_piece is None:
+        return
+
+    tetris_drop_counter += 1
+
+    if tetris_drop_counter >= tetris_drop_interval():
+
+        tetris_drop_counter = 0
+
+        if tetris_try_move(0, 1):
+            render_tetris()
+
+        else:
+            tetris_lock_piece()
+            render_tetris()
+
+
+def handle_key(key, back):
+
+    global tetris_paused, tetris_score
+
+    # Esc abandons the game and returns to the previous screen.
+    if key == 27:
+        back()
+        return
+
+    if tetris_over:
+
+        if key == 13:
+            start_tetris()
+
+        return
+
+    # Enter pauses or resumes.
+    if key == 13:
+
+        tetris_paused = not tetris_paused
+
+        if tetris_paused:
+            screen.show_lines([
+                "PAUSED",
+                "Score " + pad_number(tetris_score, 5),
+                "Lines " + pad_number(tetris_lines, 5),
+                "Enter: resume",
+            ])
+        else:
+            render_tetris()
+
+        return
+
+    if tetris_paused:
+        return
+
+    if key == hardware.KEY_LEFT:
+
+        if tetris_try_move(-1, 0):
+            render_tetris()
+
+    elif key == hardware.KEY_RIGHT:
+
+        if tetris_try_move(1, 0):
+            render_tetris()
+
+    elif key == hardware.KEY_DOWN:
+
+        # Soft drop: step down (1 point per cell), lock if blocked
+        if tetris_try_move(0, 1):
+            tetris_score += 1
+            render_tetris()
+        else:
+            tetris_lock_piece()
+            render_tetris()
+
+    elif key == hardware.KEY_UP:
+
+        if tetris_try_rotate():
+            render_tetris()

@@ -1,7 +1,8 @@
 import os, sys, types, time
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, PROJECT)
+CODE_DIR = os.path.join(PROJECT, "code")
+sys.path.insert(0, CODE_DIR)
 
 # ---------- virtual HD44780 decoded from pin transitions ----------
 ADDR2RC = {}
@@ -69,13 +70,18 @@ sys.modules["machine"] = machine
 time.sleep_ms = lambda ms: None
 time.sleep_us = lambda us: None
 
-MAIN_SRC = open(f"{PROJECT}/main.py").read()
+MAIN_SRC = open(os.path.join(CODE_DIR, "main.py")).read()
+
+# Fresh module imports give each run fresh hardware and state.
+APP_MODULES = ("hardware", "screen", "editor", "wifi", "tetris", "app", "lcd1604")
 
 def run(keys):
     for r in range(4):
         screen[r] = [" "] * 16
     dec.update(addr=0, hi=None, fourbit=False, en=0)
     pins.clear()
+    for name in APP_MODULES:
+        sys.modules.pop(name, None)
     I2C.queue = [13] + list(keys)  # Enter: open Text Editor from startup menu
     try:
         exec(compile(MAIN_SRC, "main.py", "exec"), {})

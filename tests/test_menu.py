@@ -1,7 +1,8 @@
 import os, sys, types, time
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, PROJECT)
+CODE_DIR = os.path.join(PROJECT, "code")
+sys.path.insert(0, CODE_DIR)
 
 ADDR2RC = {}
 for r, base in enumerate((0x00, 0x40, 0x10, 0x50)):
@@ -88,8 +89,11 @@ network_fake.STA_IF = 0
 network_fake.WLAN = lambda iface: fake_wlan
 sys.modules["network"] = network_fake
 
-MAIN_SRC = open(f"{PROJECT}/main.py").read()
+MAIN_SRC = open(os.path.join(CODE_DIR, "main.py")).read()
 G = {}
+
+# Fresh module imports give each run fresh hardware and state.
+APP_MODULES = ("hardware", "screen", "editor", "wifi", "tetris", "app", "lcd1604")
 
 def current_screen():
     return ["".join(r) for r in screen]
@@ -102,6 +106,8 @@ def run(keys):
     fake_wlan._connected = False
     I2C.queue = list(keys)
     G.clear()
+    for name in APP_MODULES:
+        sys.modules.pop(name, None)
     try:
         exec(compile(MAIN_SRC, "main.py", "exec"), G)
     except KeyboardInterrupt:
@@ -175,11 +181,13 @@ for name, keys, expected in cases:
         print(f"  got:      {got}")
 
 # White-box WiFi connect case.
-# Credentials are set directly because the defaults in main.py are empty.
+# Credentials are set directly because the defaults in wifi.py are empty.
 run([])
-G["WIFI_SSID"] = "TestNet"
-G["WIFI_PASSWORD"] = "secret"
-G["enter_state"](G["APP_WIFI"])
+import wifi as W
+import app as A
+W.WIFI_SSID = "TestNet"
+W.WIFI_PASSWORD = "secret"
+A.enter_state(A.APP_WIFI)
 rows = current_screen()
 ok = rows == [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:TestNet"), L(" PW:******")]
 fails += 0 if ok else 1
@@ -187,7 +195,7 @@ print(f"{'PASS' if ok else 'FAIL'}: WiFi screen shows editable SSID and masked p
 if not ok:
     print(f"  got: {rows}")
 
-G["toggle_wifi"]()
+W.toggle_wifi()
 rows = current_screen()
 ok = (fake_wlan._connected
       and rows == [L("WIFI  ^v=field"), L("192.168.1.42"), L(">SSID:TestNet"), L(" PW:******")])
@@ -196,7 +204,7 @@ print(f"{'PASS' if ok else 'FAIL'}: WiFi connects and shows IP address")
 if not ok:
     print(f"  connected={fake_wlan._connected} rows={rows}")
 
-G["enter_state"](G["APP_SETTINGS"])
+A.enter_state(A.APP_SETTINGS)
 rows = current_screen()
 ok = rows == [L("SETTINGS"), L("> WiFi"), L("Connected"), L("Enter: open")]
 fails += 0 if ok else 1
@@ -204,8 +212,8 @@ print(f"{'PASS' if ok else 'FAIL'}: Settings shows connected WiFi status")
 if not ok:
     print(f"  got: {rows}")
 
-G["enter_state"](G["APP_WIFI"])
-G["toggle_wifi"]()
+A.enter_state(A.APP_WIFI)
+W.toggle_wifi()
 rows = current_screen()
 ok = (not fake_wlan._connected
       and rows == [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:TestNet"), L(" PW:******")])
