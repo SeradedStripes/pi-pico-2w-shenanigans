@@ -59,8 +59,9 @@ expected = {
            "**............##", "..............#."],
     "21": ["................", ".*..............",
            "**..............", ".*.............."],
-    "22": [L("WIFI"), L("Disconnected"), L("SSID: -"), L("Edit WIFI_SSID")],
-    "23": [L("WIFI"), L("No SSID set"), L("SSID: -"), L("Edit WIFI_SSID")],
+    "22": [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:"), L(" PW:")],
+    "23": [L("WIFI  ^v=field"), L("No SSID set"), L(">SSID:"), L(" PW:")],
+    "24": [L("WIFI  ^v=field"), L("192.168.1.42"), L(" SSID:Home"), L(">PW:***********")],
 }
 names = {
     "1": "full line + backspace (ghost F)",
@@ -86,6 +87,7 @@ names = {
     "21": "Tetris: idle to game over, Enter retries",
     "22": "WiFi screen shows disconnected state",
     "23": "WiFi Enter with no SSID set shows message",
+    "24": "WiFi typed credentials connect on Enter",
 }
 
 fails = 0

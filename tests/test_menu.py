@@ -117,8 +117,8 @@ MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetri
 MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
 MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
 SETTINGS_HOME = [L("SETTINGS"), L("> WiFi"), L("Disconnected"), L("Enter: open")]
-WIFI_OFF = [L("WIFI"), L("Disconnected"), L("SSID: -"), L("Edit WIFI_SSID")]
-WIFI_NO_SSID = [L("WIFI"), L("No SSID set"), L("SSID: -"), L("Edit WIFI_SSID")]
+WIFI_OFF = [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:"), L(" PW:")]
+WIFI_NO_SSID = [L("WIFI  ^v=field"), L("No SSID set"), L(">SSID:"), L(" PW:")]
 TETRIS_START = [L("................"), L(".*.............."),
                 L("**.............."), L("*...............")]
 BLANK = [L("")] * 4
@@ -138,8 +138,21 @@ cases = [
      [KEY_DOWN, ENTER, ENTER], WIFI_OFF),
     ("Enter on WiFi with no SSID set shows message",
      [KEY_DOWN, ENTER, ENTER, ENTER], WIFI_NO_SSID),
-    ("Backspace from WiFi returns to Settings",
-     [KEY_DOWN, ENTER, ENTER, BS], SETTINGS_HOME),
+    ("Esc from WiFi returns to Settings",
+     [KEY_DOWN, ENTER, ENTER, ESC], SETTINGS_HOME),
+    ("Typing edits the SSID field",
+     [KEY_DOWN, ENTER, ENTER] + typed("MyNet"),
+     [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:MyNet"), L(" PW:")]),
+    ("Down selects password field and typing is masked",
+     [KEY_DOWN, ENTER, ENTER] + typed("MyNet") + [KEY_DOWN] + typed("secret"),
+     [L("WIFI  ^v=field"), L("Disconnected"), L(" SSID:MyNet"), L(">PW:******")]),
+    ("Backspace deletes last SSID character",
+     [KEY_DOWN, ENTER, ENTER] + typed("MyNet") + [BS],
+     [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:MyNe"), L(" PW:")]),
+    ("Typed credentials connect on Enter",
+     [KEY_DOWN, ENTER, ENTER] + typed("Home") + [KEY_DOWN]
+     + typed("password123") + [ENTER],
+     [L("WIFI  ^v=field"), L("192.168.1.42"), L(" SSID:Home"), L(">PW:***********")]),
     ("digit 2 opens Settings directly", typed("2"), SETTINGS_HOME),
     ("digit 3 opens Tetris directly", typed("3"), TETRIS_START),
     ("digit 1 opens editor (blank)", typed("1"), BLANK),
@@ -168,16 +181,16 @@ G["WIFI_SSID"] = "TestNet"
 G["WIFI_PASSWORD"] = "secret"
 G["enter_state"](G["APP_WIFI"])
 rows = current_screen()
-ok = rows == [L("WIFI"), L("Disconnected"), L("SSID:TestNet"), L("Enter: connect")]
+ok = rows == [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:TestNet"), L(" PW:******")]
 fails += 0 if ok else 1
-print(f"{'PASS' if ok else 'FAIL'}: WiFi screen shows SSID and connect hint")
+print(f"{'PASS' if ok else 'FAIL'}: WiFi screen shows editable SSID and masked password")
 if not ok:
     print(f"  got: {rows}")
 
 G["toggle_wifi"]()
 rows = current_screen()
 ok = (fake_wlan._connected
-      and rows == [L("WIFI"), L("Connected"), L("SSID:TestNet"), L("192.168.1.42")])
+      and rows == [L("WIFI  ^v=field"), L("192.168.1.42"), L(">SSID:TestNet"), L(" PW:******")])
 fails += 0 if ok else 1
 print(f"{'PASS' if ok else 'FAIL'}: WiFi connects and shows IP address")
 if not ok:
@@ -195,7 +208,7 @@ G["enter_state"](G["APP_WIFI"])
 G["toggle_wifi"]()
 rows = current_screen()
 ok = (not fake_wlan._connected
-      and rows == [L("WIFI"), L("Disconnected"), L("SSID:TestNet"), L("Enter: connect")])
+      and rows == [L("WIFI  ^v=field"), L("Disconnected"), L(">SSID:TestNet"), L(" PW:******")])
 fails += 0 if ok else 1
 print(f"{'PASS' if ok else 'FAIL'}: WiFi disconnects on second toggle")
 if not ok:

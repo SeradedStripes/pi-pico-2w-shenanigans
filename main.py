@@ -89,14 +89,15 @@ settings_index = 0
 # -----------------------------
 # WIFI SETTINGS
 # -----------------------------
-# WiFi credentials for the Pico 2 W.
-# Edit these values to connect to a network.
+# Default WiFi credentials for the Pico 2 W.
+# They can be edited on the WiFi screen.
 
 WIFI_SSID = ""
 WIFI_PASSWORD = ""
 
 wifi_interface = None
 wifi_message = "Disconnected"
+wifi_field = 0
 
 
 # -----------------------------
@@ -345,46 +346,41 @@ def get_wifi():
     return wifi_interface
 
 
+def wifi_field_line(label, value, selected, masked):
+
+    if selected:
+        prefix = ">"
+    else:
+        prefix = " "
+
+    if masked:
+        text = "*" * len(value)
+    else:
+        text = value
+
+    # Long values show their tail so recent typing stays visible.
+    budget = LCD_WIDTH - 1 - len(label)
+
+    if len(text) > budget:
+        text = "<" + text[-(budget - 1):]
+
+    return prefix + label + text
+
+
 def render_wifi():
 
     wlan = get_wifi()
 
-    status = wifi_status()
-
     if wlan is not None and wlan.isconnected():
-
-        detail = wlan.ifconfig()[0]
-
-    elif wlan is None:
-
-        detail = ""
-
-    elif not WIFI_SSID:
-
-        detail = "Edit WIFI_SSID"
-
-    elif wifi_message == "Failed":
-
-        detail = "Enter: retry"
-
-    elif wifi_message == "Connecting..":
-
-        detail = ""
-
+        status_line = wlan.ifconfig()[0]
     else:
-
-        detail = "Enter: connect"
-
-    if WIFI_SSID:
-        ssid_line = "SSID:" + WIFI_SSID
-    else:
-        ssid_line = "SSID: -"
+        status_line = wifi_status()
 
     show_lines([
-        "WIFI",
-        status,
-        ssid_line,
-        detail,
+        "WIFI  ^v=field",
+        status_line,
+        wifi_field_line("SSID:", WIFI_SSID, wifi_field == 0, False),
+        wifi_field_line("PW:", WIFI_PASSWORD, wifi_field == 1, True),
     ])
 
 
@@ -850,13 +846,47 @@ def handle_settings_key(key):
 
 def handle_wifi_key(key):
 
+    global WIFI_SSID, WIFI_PASSWORD, wifi_field
+
+    # Esc returns to settings.
+    if key == 27:
+        enter_state(APP_SETTINGS)
+        return
+
     # Enter toggles the connection.
-    # Backspace or Esc returns to settings.
     if key == 13:
         toggle_wifi()
+        return
 
-    elif key in (8, 27):
-        enter_state(APP_SETTINGS)
+    # Up and Down arrows select the SSID or password field.
+    if key == KEY_UP or key == KEY_DOWN:
+        wifi_field = 1 - wifi_field
+        render_wifi()
+        return
+
+    # Backspace deletes the last character in the selected field.
+    if key == 8:
+
+        if wifi_field == 0:
+            WIFI_SSID = WIFI_SSID[:-1]
+        else:
+            WIFI_PASSWORD = WIFI_PASSWORD[:-1]
+
+        render_wifi()
+        return
+
+    # Printable keys append to the selected field.
+    if 32 <= key <= 126:
+
+        if wifi_field == 0:
+
+            if len(WIFI_SSID) < 32:
+                WIFI_SSID += chr(key)
+
+        elif len(WIFI_PASSWORD) < 63:
+            WIFI_PASSWORD += chr(key)
+
+        render_wifi()
 
 
 def handle_tetris_key(key):

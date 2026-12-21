@@ -90,6 +90,8 @@ SCENARIOS = {
     # WiFi scenarios (via Settings: Down, Enter, Enter)
     "22": [KEY_DOWN, ENTER, ENTER],
     "23": [KEY_DOWN, ENTER, ENTER, ENTER],
+    "24": [KEY_DOWN, ENTER, ENTER] + typed("Home") + [KEY_DOWN]
+    + typed("password123") + [ENTER],
 }
 
 sid = sys.argv[1] if len(sys.argv) > 1 else "1"
