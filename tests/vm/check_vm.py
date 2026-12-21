@@ -29,6 +29,7 @@ L = lambda s: s.ljust(16)
 MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]
 MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
 MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
+SETTINGS_HOME = [L("SETTINGS"), L("> WiFi"), L("Disconnected"), L("Enter: open")]
 
 expected = {
     "1": ["0123456789ABCDE ", " " * 16, " " * 16, " " * 16],
@@ -40,7 +41,7 @@ expected = {
     "7": ["0123456789ABCDEF", " " * 16, " " * 16, " " * 16],
     "8": MENU_TOP,
     "9": MENU_MID,
-    "10": [L("SETTINGS"), L("Not implemented"), L(""), L("Backspace: back")],
+    "10": SETTINGS_HOME,
     "11": MENU_MID,
     "12": MENU_BOT,
     "13": [L("HELLO"), L(""), L(""), L("")],
@@ -58,6 +59,8 @@ expected = {
            "**............##", "..............#."],
     "21": ["................", ".*..............",
            "**..............", ".*.............."],
+    "22": [L("WIFI"), L("Disconnected"), L("SSID: -"), L("Edit WIFI_SSID")],
+    "23": [L("WIFI"), L("No SSID set"), L("SSID: -"), L("Edit WIFI_SSID")],
 }
 names = {
     "1": "full line + backspace (ghost F)",
@@ -69,8 +72,8 @@ names = {
     "7": "enter + backspaces over newline",
     "8": "startup opens menu",
     "9": "Down arrow moves selection down",
-    "10": "Enter opens Settings stub",
-    "11": "Backspace from stub returns to menu",
+    "10": "Enter opens Settings",
+    "11": "Backspace from Settings returns to menu",
     "12": "Up arrow wraps selection to Tetris",
     "13": "editor text preserved across Esc/menu/reopen",
     "14": "digit 3 opens Tetris (Backspace ignored in game)",
@@ -81,6 +84,8 @@ names = {
     "19": "Tetris: Esc returns to menu",
     "20": "Tetris: idle 375 polls locks first piece",
     "21": "Tetris: idle to game over, Enter retries",
+    "22": "WiFi screen shows disconnected state",
+    "23": "WiFi Enter with no SSID set shows message",
 }
 
 fails = 0

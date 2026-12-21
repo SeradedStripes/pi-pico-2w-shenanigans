@@ -66,6 +66,7 @@ previous_screen = [" " * LCD_WIDTH for _ in range(LCD_HEIGHT)]
 APP_MENU = "menu"
 APP_EDITOR = "editor"
 APP_SETTINGS = "settings"
+APP_WIFI = "wifi"
 APP_TETRIS = "tetris"
 
 app_state = APP_MENU
@@ -76,6 +77,26 @@ menu_items = ("Text Editor", "Settings", "Tetris")
 MENU_APPS = (APP_EDITOR, APP_SETTINGS, APP_TETRIS)
 
 menu_index = 0
+
+settings_items = ("WiFi",)
+
+# App opened by each settings item, in the same order
+SETTINGS_APPS = (APP_WIFI,)
+
+settings_index = 0
+
+
+# -----------------------------
+# WIFI SETTINGS
+# -----------------------------
+# WiFi credentials for the Pico 2 W.
+# Edit these values to connect to a network.
+
+WIFI_SSID = ""
+WIFI_PASSWORD = ""
+
+wifi_interface = None
+wifi_message = "Disconnected"
 
 
 # -----------------------------
@@ -271,14 +292,146 @@ def render_menu():
     show_lines(lines)
 
 
-def render_stub(title, message):
+def wifi_status():
+
+    wlan = get_wifi()
+
+    if wlan is None:
+        return "Unavailable"
+
+    if wlan.isconnected():
+        return "Connected"
+
+    return wifi_message
+
+
+def render_settings():
+
+    lines = ["SETTINGS"]
+
+    for index, item in enumerate(settings_items):
+
+        if index == settings_index:
+            prefix = "> "
+        else:
+            prefix = "  "
+
+        lines.append(prefix + item)
+
+    lines.append(wifi_status())
+    lines.append("Enter: open")
+
+    show_lines(lines)
+
+
+def get_wifi():
+
+    global wifi_interface
+
+    if wifi_interface is not None:
+        return wifi_interface
+
+    # Imported lazily so host-side test simulations can run without
+    # the Pico network module.
+    try:
+        import network
+
+    except ImportError:
+        return None
+
+    wifi_interface = network.WLAN(network.STA_IF)
+    wifi_interface.active(True)
+
+    return wifi_interface
+
+
+def render_wifi():
+
+    wlan = get_wifi()
+
+    status = wifi_status()
+
+    if wlan is not None and wlan.isconnected():
+
+        detail = wlan.ifconfig()[0]
+
+    elif wlan is None:
+
+        detail = ""
+
+    elif not WIFI_SSID:
+
+        detail = "Edit WIFI_SSID"
+
+    elif wifi_message == "Failed":
+
+        detail = "Enter: retry"
+
+    elif wifi_message == "Connecting..":
+
+        detail = ""
+
+    else:
+
+        detail = "Enter: connect"
+
+    if WIFI_SSID:
+        ssid_line = "SSID:" + WIFI_SSID
+    else:
+        ssid_line = "SSID: -"
 
     show_lines([
-        title,
-        message,
-        "",
-        "Backspace: back",
+        "WIFI",
+        status,
+        ssid_line,
+        detail,
     ])
+
+
+def toggle_wifi():
+
+    global wifi_message
+
+    wlan = get_wifi()
+
+    if wlan is None:
+        wifi_message = "Unavailable"
+        render_wifi()
+        return
+
+    if wlan.isconnected():
+        wlan.disconnect()
+        wifi_message = "Disconnected"
+        render_wifi()
+        return
+
+    if not WIFI_SSID:
+        wifi_message = "No SSID set"
+        render_wifi()
+        return
+
+    wifi_message = "Connecting.."
+    render_wifi()
+
+    if WIFI_PASSWORD:
+        wlan.connect(WIFI_SSID, WIFI_PASSWORD)
+    else:
+        wlan.connect(WIFI_SSID)
+
+    # Wait up to ten seconds for the connection.
+    for _ in range(50):
+
+        if wlan.isconnected():
+            break
+
+        sleep_ms(200)
+
+    if wlan.isconnected():
+        wifi_message = "Connected"
+    else:
+        wifi_message = "Failed"
+
+    render_wifi()
 
 
 def tetris_random(limit):
@@ -589,7 +742,13 @@ def enter_state(new_state):
 
         # Display on, cursor off
         display.command(0x0C)
-        render_stub("SETTINGS", "Not implemented")
+        render_settings()
+
+    elif new_state == APP_WIFI:
+
+        # Display on, cursor off
+        display.command(0x0C)
+        render_wifi()
 
     elif new_state == APP_TETRIS:
 
@@ -663,11 +822,41 @@ def handle_menu_key(key):
     render_menu()
 
 
-def handle_stub_key(key):
+def handle_settings_key(key):
 
-    # Settings placeholder screen: Backspace or Esc returns to the menu
+    global settings_index
+
+    # Backspace or Esc returns to the menu.
     if key in (8, 27):
         enter_state(APP_MENU)
+        return
+
+    # Up/Down arrows move the selection.
+    if key == KEY_DOWN:
+        settings_index = (settings_index + 1) % len(settings_items)
+
+    elif key == KEY_UP:
+        settings_index = (settings_index - 1) % len(settings_items)
+
+    elif key == 13:
+        enter_state(SETTINGS_APPS[settings_index])
+        return
+
+    else:
+        return
+
+    render_settings()
+
+
+def handle_wifi_key(key):
+
+    # Enter toggles the connection.
+    # Backspace or Esc returns to settings.
+    if key == 13:
+        toggle_wifi()
+
+    elif key in (8, 27):
+        enter_state(APP_SETTINGS)
 
 
 def handle_tetris_key(key):
@@ -759,8 +948,11 @@ def read_keyboard():
     elif app_state == APP_TETRIS:
         handle_tetris_key(key)
 
-    else:
-        handle_stub_key(key)
+    elif app_state == APP_WIFI:
+        handle_wifi_key(key)
+
+    elif app_state == APP_SETTINGS:
+        handle_settings_key(key)
 
 
 # -----------------------------

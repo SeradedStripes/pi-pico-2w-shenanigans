@@ -67,19 +67,46 @@ sys.modules["machine"] = machine
 time.sleep_ms = lambda ms: None
 time.sleep_us = lambda us: None
 
+# Fake Pico network module for the WiFi screen tests.
+class FakeWLAN:
+    def __init__(self):
+        self._connected = False
+    def active(self, on):
+        pass
+    def isconnected(self):
+        return self._connected
+    def connect(self, ssid, pw=None):
+        self._connected = True
+    def disconnect(self):
+        self._connected = False
+    def ifconfig(self):
+        return ("192.168.1.42", "255.255.255.0", "192.168.1.1", "192.168.1.1")
+
+fake_wlan = FakeWLAN()
+network_fake = types.ModuleType("network")
+network_fake.STA_IF = 0
+network_fake.WLAN = lambda iface: fake_wlan
+sys.modules["network"] = network_fake
+
 MAIN_SRC = open(f"{PROJECT}/main.py").read()
+G = {}
+
+def current_screen():
+    return ["".join(r) for r in screen]
 
 def run(keys):
     for r in range(4):
         screen[r] = [" "] * 16
     dec.update(addr=0, hi=None, fourbit=False)
     pins.clear()
+    fake_wlan._connected = False
     I2C.queue = list(keys)
+    G.clear()
     try:
-        exec(compile(MAIN_SRC, "main.py", "exec"), {})
+        exec(compile(MAIN_SRC, "main.py", "exec"), G)
     except KeyboardInterrupt:
         pass
-    return ["".join(r) for r in screen]
+    return current_screen()
 
 L = lambda s: s.ljust(16)
 BS, ENTER, ESC = 8, 13, 27
@@ -89,7 +116,9 @@ def typed(s): return [ord(c) for c in s]
 MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetris")]
 MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
 MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
-SETTINGS = [L("SETTINGS"), L("Not implemented"), L(""), L("Backspace: back")]
+SETTINGS_HOME = [L("SETTINGS"), L("> WiFi"), L("Disconnected"), L("Enter: open")]
+WIFI_OFF = [L("WIFI"), L("Disconnected"), L("SSID: -"), L("Edit WIFI_SSID")]
+WIFI_NO_SSID = [L("WIFI"), L("No SSID set"), L("SSID: -"), L("Edit WIFI_SSID")]
 TETRIS_START = [L("................"), L(".*.............."),
                 L("**.............."), L("*...............")]
 BLANK = [L("")] * 4
@@ -100,11 +129,18 @@ cases = [
     ("Up arrow wraps from top to Tetris", [KEY_UP], MENU_BOT),
     ("Down x3 wraps back to Text Editor", [KEY_DOWN] * 3, MENU_TOP),
     ("Left/Right arrows do nothing in menu", [KEY_LEFT, KEY_RIGHT], MENU_TOP),
-    ("Enter opens Settings stub", [KEY_DOWN, ENTER], SETTINGS),
-    ("Backspace from Settings stub returns to menu (selection kept)",
+    ("Enter opens Settings", [KEY_DOWN, ENTER], SETTINGS_HOME),
+    ("Backspace from Settings returns to menu (selection kept)",
      [KEY_DOWN, ENTER, BS], MENU_MID),
     ("Enter opens Tetris (game starts)", [KEY_DOWN, KEY_DOWN, ENTER], TETRIS_START),
     ("Esc from Tetris returns to menu", [KEY_DOWN, KEY_DOWN, ENTER, ESC], MENU_BOT),
+    ("Enter in Settings opens WiFi screen",
+     [KEY_DOWN, ENTER, ENTER], WIFI_OFF),
+    ("Enter on WiFi with no SSID set shows message",
+     [KEY_DOWN, ENTER, ENTER, ENTER], WIFI_NO_SSID),
+    ("Backspace from WiFi returns to Settings",
+     [KEY_DOWN, ENTER, ENTER, BS], SETTINGS_HOME),
+    ("digit 2 opens Settings directly", typed("2"), SETTINGS_HOME),
     ("digit 3 opens Tetris directly", typed("3"), TETRIS_START),
     ("digit 1 opens editor (blank)", typed("1"), BLANK),
     ("editor: type, Esc to menu, reopen - text preserved, no menu remnants",
@@ -124,6 +160,46 @@ for name, keys, expected in cases:
     if not ok:
         print(f"  expected: {expected}")
         print(f"  got:      {got}")
+
+# White-box WiFi connect case.
+# Credentials are set directly because the defaults in main.py are empty.
+run([])
+G["WIFI_SSID"] = "TestNet"
+G["WIFI_PASSWORD"] = "secret"
+G["enter_state"](G["APP_WIFI"])
+rows = current_screen()
+ok = rows == [L("WIFI"), L("Disconnected"), L("SSID:TestNet"), L("Enter: connect")]
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: WiFi screen shows SSID and connect hint")
+if not ok:
+    print(f"  got: {rows}")
+
+G["toggle_wifi"]()
+rows = current_screen()
+ok = (fake_wlan._connected
+      and rows == [L("WIFI"), L("Connected"), L("SSID:TestNet"), L("192.168.1.42")])
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: WiFi connects and shows IP address")
+if not ok:
+    print(f"  connected={fake_wlan._connected} rows={rows}")
+
+G["enter_state"](G["APP_SETTINGS"])
+rows = current_screen()
+ok = rows == [L("SETTINGS"), L("> WiFi"), L("Connected"), L("Enter: open")]
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: Settings shows connected WiFi status")
+if not ok:
+    print(f"  got: {rows}")
+
+G["enter_state"](G["APP_WIFI"])
+G["toggle_wifi"]()
+rows = current_screen()
+ok = (not fake_wlan._connected
+      and rows == [L("WIFI"), L("Disconnected"), L("SSID:TestNet"), L("Enter: connect")])
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: WiFi disconnects on second toggle")
+if not ok:
+    print(f"  connected={fake_wlan._connected} rows={rows}")
 
 print("\nALL PASS" if fails == 0 else f"\n{fails} FAILURE(S)")
 sys.exit(1 if fails else 0)

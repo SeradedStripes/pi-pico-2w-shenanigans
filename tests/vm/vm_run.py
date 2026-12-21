@@ -22,6 +22,34 @@ except Exception:
 
 sys.modules["time"] = _fake_time
 
+# Fake Pico network module for the WiFi screen tests.
+class _FakeWLAN:
+    def __init__(self):
+        self._connected = False
+    def active(self, on):
+        pass
+    def isconnected(self):
+        return self._connected
+    def connect(self, ssid, pw=None):
+        self._connected = True
+    def disconnect(self):
+        self._connected = False
+    def ifconfig(self):
+        return ("192.168.1.42", "255.255.255.0", "192.168.1.1", "192.168.1.1")
+
+
+_fake_wlan = _FakeWLAN()
+
+
+class _FakeNetwork:
+    pass
+
+
+_fake_network = _FakeNetwork()
+_fake_network.STA_IF = 0
+_fake_network.WLAN = lambda iface: _fake_wlan
+sys.modules["network"] = _fake_network
+
 import machine
 
 BS, ENTER, ESC = 8, 13, 27
@@ -51,7 +79,7 @@ SCENARIOS = {
     "12": [KEY_UP],
     "13": [ENTER] + typed("HELLO") + [ESC, ENTER],
     "14": typed("3") + [BS],
-    # Tetris scenarios (OPEN_T = Down, Down, Enter from the menu)
+    # Tetris scenarios (Down x2, Enter opens Tetris from the menu)
     "15": [KEY_DOWN, KEY_DOWN, ENTER],
     "16": [KEY_DOWN, KEY_DOWN, ENTER, KEY_UP],
     "17": [KEY_DOWN, KEY_DOWN, ENTER] + [KEY_DOWN] * 3,
@@ -59,6 +87,9 @@ SCENARIOS = {
     "19": [KEY_DOWN, KEY_DOWN, ENTER, ESC],
     "20": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 375,
     "21": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 9000 + [ENTER],
+    # WiFi scenarios (via Settings: Down, Enter, Enter)
+    "22": [KEY_DOWN, ENTER, ENTER],
+    "23": [KEY_DOWN, ENTER, ENTER, ENTER],
 }
 
 sid = sys.argv[1] if len(sys.argv) > 1 else "1"

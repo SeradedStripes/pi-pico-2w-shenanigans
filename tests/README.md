@@ -8,7 +8,7 @@ check) — they simulate the hardware on a PC.
 
 ```
 tests/
-  test_menu.py          Menu + editor behaviour (CPython simulation)
+  test_menu.py          Menu, WiFi and editor behaviour (CPython simulation)
   test_tetris.py        Tetris gameplay (CPython simulation)
   test_integration.py   Text-editor regression tests (CPython simulation)
   repro_ghost.py        Focused regression for the "ghost letters" bug
