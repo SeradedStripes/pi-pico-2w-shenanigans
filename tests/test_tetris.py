@@ -162,5 +162,29 @@ print(f"{'PASS' if ok else 'FAIL'}: line clear scores 100, lines=1, row cleared"
 if not ok:
     print(f"  lines={G['tetris_lines']} score={G['tetris_score']} rows={rows}")
 
+# White-box rotation cases.
+# A T piece resting on the floor needs an upward kick to rotate.
+run(OPEN)
+G["tetris_board"] = [[0] * 4 for _ in range(16)]
+G["tetris_piece"] = [(1, 0), (0, 1), (1, 1), (2, 1)]
+G["tetris_piece_x"] = 0
+G["tetris_piece_y"] = 14
+ok = G["tetris_try_rotate"]() and G["tetris_piece_y"] == 13
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: T rotates at the floor (upward kick)")
+if not ok:
+    print(f"  piece={G['tetris_piece']} y={G['tetris_piece_y']}")
+
+# A vertical I against the right wall needs a -3 kick to rotate.
+G["tetris_piece"] = [(0, 0), (0, 1), (0, 2), (0, 3)]
+G["tetris_piece_x"] = 3
+G["tetris_piece_y"] = 0
+ok = (G["tetris_try_rotate"]() and G["tetris_piece_x"] == 0
+      and G["tetris_piece"] == [(0, 0), (1, 0), (2, 0), (3, 0)])
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: vertical I rotates at the right wall")
+if not ok:
+    print(f"  piece={G['tetris_piece']} x={G['tetris_piece_x']}")
+
 print("\nALL PASS" if fails == 0 else f"\n{fails} FAILURE(S)")
 sys.exit(1 if fails else 0)

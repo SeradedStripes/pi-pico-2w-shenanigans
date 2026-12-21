@@ -339,10 +339,10 @@ def tetris_collides(cells, x, y):
         cx = x + dx
         cy = y + dy
 
-        if cx < 0 or cx >= TETRIS_W or cy >= TETRIS_H:
+        if cx < 0 or cx >= TETRIS_W or cy < 0 or cy >= TETRIS_H:
             return True
 
-        if cy >= 0 and tetris_board[cy][cx]:
+        if tetris_board[cy][cx]:
             return True
 
     return False
@@ -417,21 +417,37 @@ def tetris_try_move(dx, dy):
 
 def tetris_try_rotate():
 
-    global tetris_piece, tetris_piece_x
+    global tetris_piece, tetris_piece_x, tetris_piece_y
 
     if tetris_piece is None:
         return False
 
     rotated = tetris_rotated(tetris_piece)
 
-    # Try the rotation here, then with small sideways kicks
-    for kick in (0, -1, 1, -2, 2):
+    # Try the rotation at this position first.
+    # Then try nearby positions with sideways and upward kicks.
+    kicks = (
+        (0, 0),
+        (-1, 0),
+        (1, 0),
+        (0, -1),
+        (-1, -1),
+        (1, -1),
+        (-2, 0),
+        (2, 0),
+        (0, -2),
+        (-3, 0),
+        (3, 0),
+    )
+
+    for kick_x, kick_y in kicks:
 
         if not tetris_collides(
-            rotated, tetris_piece_x + kick, tetris_piece_y
+            rotated, tetris_piece_x + kick_x, tetris_piece_y + kick_y
         ):
             tetris_piece = rotated
-            tetris_piece_x += kick
+            tetris_piece_x += kick_x
+            tetris_piece_y += kick_y
             return True
 
     return False
