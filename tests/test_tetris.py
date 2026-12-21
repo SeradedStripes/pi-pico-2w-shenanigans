@@ -1,0 +1,163 @@
+import os, sys, types, time
+
+PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PROJECT)
+
+ADDR2RC = {}
+for r, base in enumerate((0x00, 0x40, 0x10, 0x50)):
+    for c in range(16):
+        ADDR2RC[base + c] = (r, c)
+
+screen = [[" "] * 16 for _ in range(4)]
+dec = {"addr": 0, "hi": None, "rs": 0, "fourbit": False}
+pins = {}
+
+def execute(byte, rs):
+    if rs:
+        rc = ADDR2RC.get(dec["addr"])
+        if rc:
+            screen[rc[0]][rc[1]] = chr(byte)
+        dec["addr"] = (dec["addr"] + 1) & 0x7F
+    else:
+        if byte == 0x01:
+            for r in range(4):
+                screen[r] = [" "] * 16
+            dec["addr"] = 0
+        elif byte & 0x80:
+            dec["addr"] = byte & 0x7F
+
+def on_en_falling():
+    nibble = 0
+    for i, p in enumerate((18, 19, 20, 21)):
+        nibble |= pins[p]._v << i
+    rs = pins[16]._v
+    if not dec["fourbit"]:
+        if nibble == 0x02:
+            dec["fourbit"] = True
+        return
+    if dec["hi"] is None:
+        dec["hi"] = nibble; dec["rs"] = rs
+    else:
+        execute((dec["hi"] << 4) | nibble, dec["rs"])
+        dec["hi"] = None
+
+class Pin:
+    OUT = 1
+    def __init__(self, n, mode=None):
+        self.n = n; self._v = 0
+        pins[n] = self
+    def value(self, v=None):
+        if v is None:
+            return self._v
+        prev = self._v; self._v = v
+        if self.n == 17 and prev == 1 and v == 0:
+            on_en_falling()
+
+class I2C:
+    queue = []
+    def __init__(self, *a, **kw): pass
+    def scan(self): return [0x5F]
+    def readfrom(self, addr, n):
+        if I2C.queue:
+            return bytes([I2C.queue.pop(0), 0])
+        raise KeyboardInterrupt
+
+machine = types.ModuleType("machine"); machine.Pin = Pin; machine.I2C = I2C
+sys.modules["machine"] = machine
+time.sleep_ms = lambda ms: None
+time.sleep_us = lambda us: None
+
+MAIN_SRC = open(f"{PROJECT}/main.py").read()
+G = {}  # retained main.py globals, for the white-box line-clear case
+
+def current_screen():
+    return ["".join(r) for r in screen]
+
+def run(keys):
+    for r in range(4):
+        screen[r] = [" "] * 16
+    dec.update(addr=0, hi=None, fourbit=False)
+    pins.clear()
+    I2C.queue = list(keys)
+    G.clear()
+    try:
+        exec(compile(MAIN_SRC, "main.py", "exec"), G)
+    except KeyboardInterrupt:
+        pass
+    return current_screen()
+
+L = lambda s: s.ljust(16)
+BS, ENTER, ESC = 8, 13, 27
+KEY_LEFT, KEY_UP, KEY_DOWN, KEY_RIGHT = 180, 181, 182, 183
+OPEN = [KEY_DOWN, KEY_DOWN, ENTER]  # menu -> Tetris
+
+START = [" ...**.....SCORE", " ....**....00000",
+         " ..........LINES", " ..........00000"]
+ROTATED = [" ....*.....SCORE", " ...**.....00000",
+           " ...*......LINES", " ..........00000"]
+LEFT_WALL = [" **........SCORE", " .**.......00000",
+             " ..........LINES", " ..........00000"]
+RIGHT_WALL = [" .......**.SCORE", " ........**00000",
+              " ..........LINES", " ..........00000"]
+SOFT3 = [" ..........SCORE", " ...**.....00003",
+         " ....**....LINES", " ..........00000"]
+AFTER_25 = [" ..........SCORE", " ...**.....00000",
+            " ....**....LINES", " ..........00000"]
+PAUSED = [L("PAUSED"), L(""), L("Enter: resume"), L("Esc: menu")]
+MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
+AFTER_300 = [" ..........SCORE", " ....**....00000",
+             " ....**....LINES", " ..........00000"]
+GAME_OVER = [L("GAME OVER"), L("Score 00000"), L("Lines 00000"), L("Enter: retry")]
+
+cases = [
+    ("game starts: well + HUD, first piece (Z) spawned", OPEN, START),
+    ("Up rotates piece", OPEN + [KEY_UP], ROTATED),
+    ("Left x10 stops at left wall", OPEN + [KEY_LEFT] * 10, LEFT_WALL),
+    ("Right x10 stops at right wall", OPEN + [KEY_RIGHT] * 10, RIGHT_WALL),
+    ("Down soft-drops 3 rows, +1 pt each (camera follows)",
+     OPEN + [KEY_DOWN] * 3, SOFT3),
+    ("gravity: no drop after 24 idle polls", OPEN + [0] * 24, START),
+    ("gravity: drops 1 row on 25th idle poll", OPEN + [0] * 25, AFTER_25),
+    ("Enter pauses", OPEN + [ENTER], PAUSED),
+    ("Enter again resumes", OPEN + [ENTER, ENTER], START),
+    ("Esc abandons to menu", OPEN + [ESC], MENU_BOT),
+    ("idle 300 polls: piece locks, next piece (O) falling",
+     OPEN + [0] * 300, AFTER_300),
+    ("idle 9000 polls: stack reaches top, game over", OPEN + [0] * 9000, GAME_OVER),
+    ("Enter on game over retries (sequence continues, J spawns)",
+     OPEN + [0] * 9000 + [ENTER],
+     [" ....*.....SCORE", " ...***....00000",
+      " ..........LINES", " ..........00000"]),
+]
+
+fails = 0
+for name, keys, expected in cases:
+    got = run(keys)
+    ok = got == expected
+    fails += 0 if ok else 1
+    print(f"{'PASS' if ok else 'FAIL'}: {name}")
+    if not ok:
+        print(f"  expected: {expected}")
+        print(f"  got:      {got}")
+
+# White-box line-clear case: set up a bottom row with only cols 8-9
+# empty, drop an O piece into the gap and lock it.
+run(OPEN)
+G["tetris_board"][11] = [1] * 8 + [0, 0]
+G["tetris_piece"] = [(0, 0), (1, 0), (0, 1), (1, 1)]
+G["tetris_piece_x"] = 8
+G["tetris_piece_y"] = 10
+G["tetris_lock_piece"]()
+G["render_tetris"]()
+rows = current_screen()
+ok = (G["tetris_lines"] == 1 and G["tetris_score"] == 100
+      and rows[1][11:] == "00100" and rows[3][11:] == "00001"
+      and G["tetris_board"][11] == [0] * 8 + [1, 1]
+      and G["tetris_board"][10] == [0] * 10)
+fails += 0 if ok else 1
+print(f"{'PASS' if ok else 'FAIL'}: line clear scores 100, lines=1, row cleared")
+if not ok:
+    print(f"  lines={G['tetris_lines']} score={G['tetris_score']} rows={rows}")
+
+print("\nALL PASS" if fails == 0 else f"\n{fails} FAILURE(S)")
+sys.exit(1 if fails else 0)

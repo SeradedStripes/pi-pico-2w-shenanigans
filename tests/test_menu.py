@@ -90,7 +90,8 @@ MENU_TOP = [L("MENU  ^v+Enter"), L("> Text Editor"), L("  Settings"), L("  Tetri
 MENU_MID = [L("MENU  ^v+Enter"), L("  Text Editor"), L("> Settings"), L("  Tetris")]
 MENU_BOT = [L("MENU  ^v+Enter"), L("  Text Editor"), L("  Settings"), L("> Tetris")]
 SETTINGS = [L("SETTINGS"), L("Not implemented"), L(""), L("Backspace: back")]
-TETRIS = [L("TETRIS"), L("Coming soon"), L(""), L("Backspace: back")]
+TETRIS_START = [L(" ...**.....SCORE"), L(" ....**....00000"),
+                L(" ..........LINES"), L(" ..........00000")]
 BLANK = [L("")] * 4
 
 cases = [
@@ -102,9 +103,9 @@ cases = [
     ("Enter opens Settings stub", [KEY_DOWN, ENTER], SETTINGS),
     ("Backspace from Settings stub returns to menu (selection kept)",
      [KEY_DOWN, ENTER, BS], MENU_MID),
-    ("Enter opens Tetris stub", [KEY_DOWN, KEY_DOWN, ENTER], TETRIS),
-    ("Esc from Tetris stub returns to menu", [KEY_DOWN, KEY_DOWN, ENTER, ESC], MENU_BOT),
-    ("digit 3 opens Tetris directly", typed("3"), TETRIS),
+    ("Enter opens Tetris (game starts)", [KEY_DOWN, KEY_DOWN, ENTER], TETRIS_START),
+    ("Esc from Tetris returns to menu", [KEY_DOWN, KEY_DOWN, ENTER, ESC], MENU_BOT),
+    ("digit 3 opens Tetris directly", typed("3"), TETRIS_START),
     ("digit 1 opens editor (blank)", typed("1"), BLANK),
     ("editor: type, Esc to menu, reopen - text preserved, no menu remnants",
      [ENTER] + typed("HELLO") + [ESC, ENTER],

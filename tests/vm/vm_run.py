@@ -1,17 +1,26 @@
 # Runs under real MicroPython (unix port VM).
 # Usage: micropython vm_run.py <scenario_id>
 import sys
-import time
+import time as _real_time
 
-# No real delays needed in simulation.
+# No real delays needed in simulation. MicroPython's builtin time
+# module is immutable, so install a fake module in sys.modules;
+# `from time import sleep_ms` in main.py/lcd1604.py then picks it up.
+class _FakeTime:
+    pass
+
+
+_fake_time = _FakeTime()
+_fake_time.sleep_ms = lambda ms: None
+_fake_time.sleep_us = lambda us: None
+_fake_time.sleep = _real_time.sleep
 try:
-    time.sleep_ms = lambda ms: None
+    _fake_time.ticks_ms = _real_time.ticks_ms
+    _fake_time.ticks_us = _real_time.ticks_us
 except Exception:
     pass
-try:
-    time.sleep_us = lambda us: None
-except Exception:
-    pass
+
+sys.modules["time"] = _fake_time
 
 import machine
 
@@ -42,6 +51,14 @@ SCENARIOS = {
     "12": [KEY_UP],
     "13": [ENTER] + typed("HELLO") + [ESC, ENTER],
     "14": typed("3") + [BS],
+    # Tetris scenarios (OPEN_T = Down, Down, Enter from the menu)
+    "15": [KEY_DOWN, KEY_DOWN, ENTER],
+    "16": [KEY_DOWN, KEY_DOWN, ENTER, KEY_UP],
+    "17": [KEY_DOWN, KEY_DOWN, ENTER] + [KEY_DOWN] * 3,
+    "18": [KEY_DOWN, KEY_DOWN, ENTER, ENTER],
+    "19": [KEY_DOWN, KEY_DOWN, ENTER, ESC],
+    "20": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 300,
+    "21": [KEY_DOWN, KEY_DOWN, ENTER] + [0] * 9000 + [ENTER],
 }
 
 sid = sys.argv[1] if len(sys.argv) > 1 else "1"

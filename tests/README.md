@@ -9,6 +9,7 @@ check) — they simulate the hardware on a PC.
 ```
 tests/
   test_menu.py          Menu + editor behaviour (CPython simulation)
+  test_tetris.py        Tetris gameplay (CPython simulation)
   test_integration.py   Text-editor regression tests (CPython simulation)
   repro_ghost.py        Focused regression for the "ghost letters" bug
   vm/
@@ -33,6 +34,7 @@ No dependencies beyond Python 3:
 
 ```bash
 python3 tests/test_menu.py
+python3 tests/test_tetris.py
 python3 tests/test_integration.py
 python3 tests/repro_ghost.py
 ```

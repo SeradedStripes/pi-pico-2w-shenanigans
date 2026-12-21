@@ -44,7 +44,20 @@ expected = {
     "11": MENU_MID,
     "12": MENU_BOT,
     "13": [L("HELLO"), L(""), L(""), L("")],
-    "14": MENU_BOT,
+    "14": [" ...**.....SCORE", " ....**....00000",
+           " ..........LINES", " ..........00000"],
+    "15": [" ...**.....SCORE", " ....**....00000",
+           " ..........LINES", " ..........00000"],
+    "16": [" ....*.....SCORE", " ...**.....00000",
+           " ...*......LINES", " ..........00000"],
+    "17": [" ..........SCORE", " ...**.....00003",
+           " ....**....LINES", " ..........00000"],
+    "18": [L("PAUSED"), L(""), L("Enter: resume"), L("Esc: menu")],
+    "19": MENU_BOT,
+    "20": [" ..........SCORE", " ....**....00000",
+           " ....**....LINES", " ..........00000"],
+    "21": [" ....*.....SCORE", " ...***....00000",
+           " ..........LINES", " ..........00000"],
 }
 names = {
     "1": "full line + backspace (ghost F)",
@@ -60,7 +73,14 @@ names = {
     "11": "Backspace from stub returns to menu",
     "12": "Up arrow wraps selection to Tetris",
     "13": "editor text preserved across Esc/menu/reopen",
-    "14": "digit 3 opens Tetris stub, Backspace returns",
+    "14": "digit 3 opens Tetris (Backspace ignored in game)",
+    "15": "Tetris starts (Z piece, HUD zeroed)",
+    "16": "Tetris: Up rotates",
+    "17": "Tetris: Down soft-drops x3, score 3",
+    "18": "Tetris: Enter pauses",
+    "19": "Tetris: Esc returns to menu",
+    "20": "Tetris: idle 300 polls locks first piece",
+    "21": "Tetris: idle to game over, Enter retries",
 }
 
 fails = 0
